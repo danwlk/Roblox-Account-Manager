@@ -1,7 +1,5 @@
 const DRAG_AREA_HEIGHT: f64 = 40.0;
 
-// Not Tauri's acceptFirstMouse: it covers the whole window, so a click that only brings the app
-// forward could press Close All Roblox.
 pub fn accept_first_press_on_title_bar(window: &tauri::WebviewWindow) {
     use objc2::runtime::{AnyObject, Bool, Imp, Sel};
     use objc2::sel;
@@ -40,7 +38,6 @@ pub fn move_window_to_pointer(window: &tauri::WebviewWindow, grab_x: f64, grab_y
     top_left.x -= grab_x;
     top_left.y += grab_y;
 
-    // AppKit counts y upwards, and a pointer at the very top of a screen is at its max y.
     let screen = NSScreen::screens(main_thread)
         .to_vec()
         .into_iter()

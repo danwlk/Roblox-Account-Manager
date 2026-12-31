@@ -11,7 +11,6 @@ export function dragWindow(down: ReactMouseEvent) {
   if (down.button !== 0) return;
   down.preventDefault();
 
-  // macOS ignores most startDragging() calls, so the app moves the window itself.
   const grab = { grabX: down.clientX, grabY: down.clientY };
   const stop = () => {
     window.removeEventListener("mousemove", move);
