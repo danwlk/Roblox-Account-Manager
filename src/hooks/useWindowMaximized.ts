@@ -2,8 +2,6 @@ import { useEffect, useState } from "react";
 import { currentMonitor, getCurrentWindow } from "@tauri-apps/api/window";
 import { IS_MAC } from "../utils/platform";
 
-// On macOS, isMaximized() resizes a window without decorations while it checks,
-// so calling it from onResized never ends (tauri-apps/tauri#5812).
 async function fillsWorkArea(): Promise<boolean> {
   const [monitor, size] = await Promise.all([currentMonitor(), getCurrentWindow().outerSize()]);
   if (!monitor) return false;

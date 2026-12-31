@@ -97,7 +97,6 @@ mod csharp_datetime {
     where
         S: Serializer,
     {
-        // Without the Z, JavaScript reads the time as local time.
         let s = format!("{}Z", date.format(FORMAT));
         serializer.serialize_str(&s)
     }

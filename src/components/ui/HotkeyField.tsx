@@ -76,7 +76,6 @@ export function HotkeyField({
           aria-label={t(label)}
           aria-invalid={error}
           onClick={(e) => {
-            // WebKit does not focus a button when it is clicked.
             e.currentTarget.focus();
             setHint(false);
             setCapturing(true);
