@@ -8,6 +8,8 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "i18n:extract": "bun scripts/i18n/extract-keys.ts",
+    "check:comments": "bun --no-install scripts/check-comments.ts",
+    "prepare": "git config core.hooksPath .githooks || true",
     "tauri": "tauri"
   },
   "dependencies": {

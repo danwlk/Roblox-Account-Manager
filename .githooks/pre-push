@@ -1,0 +1,8 @@
+#!/bin/sh
+PATH="$HOME/.bun/bin:$PATH"
+[ -d node_modules ] || bun install --frozen-lockfile --ignore-scripts >/dev/null 2>&1
+while read -r _ commit _ _; do
+  case $commit in
+    *[!0]*) bun run --silent check:comments "$commit" </dev/null || exit 1 ;;
+  esac
+done
