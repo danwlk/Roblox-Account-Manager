@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { currentMonitor, getCurrentWindow } from "@tauri-apps/api/window";
-
-const IS_MAC = navigator.userAgent.includes("Macintosh");
+import { IS_MAC } from "../utils/platform";
 
 // On macOS, isMaximized() resizes a window without decorations while it checks,
 // so calling it from onResized never ends (tauri-apps/tauri#5812).
