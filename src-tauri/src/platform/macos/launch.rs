@@ -71,7 +71,11 @@ pub fn build_launch_url(
 pub fn launch_url(url: &str) -> Result<(), String> {
     pre_launch_multi_step();
 
-    if MULTI_ROBLOX_ENABLED.load(Ordering::Relaxed) && !get_roblox_pids().is_empty() {
+    if get_roblox_pids().is_empty() {
+        if let Some(home) = home_dir() {
+            let _ = std::fs::remove_dir_all(client_homes(&home));
+        }
+    } else if MULTI_ROBLOX_ENABLED.load(Ordering::Relaxed) {
         return launch_another_client(url);
     }
 
@@ -88,15 +92,51 @@ fn launch_another_client(url: &str) -> Result<(), String> {
     start_client(&executable, &home, url)
 }
 
-fn start_client(executable: &Path, _home: &Path, url: &str) -> Result<(), String> {
+fn client_homes(home: &Path) -> PathBuf {
+    home.join("Library/Caches/Roblox Account Manager/clients")
+}
+
+fn link_entries(from: &Path, to: &Path, except: &str) -> std::io::Result<()> {
+    for entry in std::fs::read_dir(from)? {
+        let entry = entry?;
+        if entry.file_name() != except {
+            symlink(entry.path(), to.join(entry.file_name()))?;
+        }
+    }
+    Ok(())
+}
+
+fn create_client_home(home: &Path) -> std::io::Result<PathBuf> {
+    let clients = client_homes(home);
+    std::fs::create_dir_all(&clients)?;
+    let launch_time = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
+    let client_home = clients.join(launch_time.to_string());
+    DirBuilder::new().mode(0o700).create(&client_home)?;
+    let library = client_home.join("Library");
+    std::fs::create_dir_all(library.join("HTTPStorages"))?;
+    link_entries(home, &client_home, "Library")?;
+    link_entries(&home.join("Library"), &library, "HTTPStorages")?;
+    Ok(client_home)
+}
+
+fn start_client(executable: &Path, home: &Path, url: &str) -> Result<(), String> {
+    let client_home = create_client_home(home)
+        .map_err(|e| format!("Failed to create a home for another Roblox client: {}", e))?;
     let mut client = Command::new(executable)
         .args(["-protocolString", url])
+        .env("CFFIXED_USER_HOME", &client_home)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
         .map_err(|e| format!("Failed to start another Roblox client: {}", e))?;
-    std::thread::spawn(move || client.wait());
+    std::thread::spawn(move || {
+        let _ = client.wait();
+        let _ = std::fs::remove_dir_all(client_home);
+    });
     Ok(())
 }
 
@@ -172,9 +212,9 @@ cat "$home/Library/HTTPStorages/login" > "$real_home/$2-rejoined-as"
             Self(home)
         }
 
-        fn start_client(&self, login: &str) -> String {
+        fn start_client(&self, login: &str) -> PathBuf {
             start_client(&self.0.join("client"), &self.0, login).unwrap();
-            read_when_written(&self.0.join("Library/Logs").join(login))
+            read_when_written(&self.0.join("Library/Logs").join(login)).into()
         }
 
         fn let_clients_rejoin(&self) {
@@ -200,5 +240,42 @@ cat "$home/Library/HTTPStorages/login" > "$real_home/$2-rejoined-as"
         home.let_clients_rejoin();
         assert_eq!(home.rejoined_as("first-login"), "first-login");
         assert_eq!(home.rejoined_as("second-login"), "second-login");
+    }
+
+    #[test]
+    fn client_logs_land_in_the_real_logs_folder() {
+        let home = FakeHome::new("logs");
+        let client_home = home.start_client("login");
+        assert_ne!(client_home, home.0);
+        assert!(home.0.join("Library/Logs/login").is_file());
+    }
+
+    #[test]
+    fn client_home_is_deleted_without_the_files_it_links_to() {
+        let home = FakeHome::new("exit");
+        let real_files = [
+            "Documents/note",
+            "Library/Preferences/settings",
+            "Library/HTTPStorages/login",
+        ]
+        .map(|file| home.0.join(file));
+        for file in &real_files {
+            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+            std::fs::write(file, "original").unwrap();
+        }
+
+        let client_home = home.start_client("login");
+        let mode = std::fs::metadata(&client_home).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o700);
+        for file in ["Documents/note", "Library/Preferences/settings"] {
+            assert_eq!(read_when_written(&client_home.join(file)), "original");
+        }
+
+        home.let_clients_rejoin();
+        wait_until("the client home to be deleted", || !client_home.exists());
+        for file in &real_files {
+            assert_eq!(read_when_written(file), "original");
+        }
+        assert!(home.0.join("Library/Logs/login").is_file());
     }
 }
