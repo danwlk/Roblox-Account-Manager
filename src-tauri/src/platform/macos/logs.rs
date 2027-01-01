@@ -83,3 +83,47 @@ pub fn read_log_delta(path: &Path, cursor: &mut u64) -> Result<String, String> {
     *cursor = len;
     Ok(buf)
 }
+
+#[cfg(test)]
+mod log_tests {
+    use super::*;
+    use std::process::Child;
+
+    struct FakeClient {
+        process: Child,
+        file: PathBuf,
+    }
+
+    impl FakeClient {
+        fn holding_open(name: &str) -> Self {
+            let file = std::env::temp_dir().join(format!("ram-{}-{name}", std::process::id()));
+            let process = Command::new("/bin/cat")
+                .stdin(Stdio::piped())
+                .stdout(std::fs::File::create(&file).unwrap())
+                .spawn()
+                .unwrap();
+            let file = file.canonicalize().unwrap();
+            Self { process, file }
+        }
+
+        fn log_file(&self) -> Option<PathBuf> {
+            latest_log_file_for_pid(self.process.id())
+        }
+    }
+
+    impl Drop for FakeClient {
+        fn drop(&mut self) {
+            let _ = self.process.kill();
+            let _ = self.process.wait();
+            let _ = std::fs::remove_file(&self.file);
+        }
+    }
+
+    #[test]
+    fn each_client_gets_its_own_log() {
+        let first = FakeClient::holding_open("first.log");
+        let second = FakeClient::holding_open("second.log");
+        assert_eq!(first.log_file(), Some(first.file.clone()));
+        assert_eq!(second.log_file(), Some(second.file.clone()));
+    }
+}
