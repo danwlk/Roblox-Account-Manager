@@ -77,6 +77,7 @@ fn cleanup_multi_roblox_on_exit(app: &AppHandle<Wry>) {
     let pids = platform::macos::get_roblox_pids();
     if pids.len() > 1 {
         let _ = platform::macos::kill_all_roblox();
+        platform::macos::delete_logins_of_closed_clients();
     }
 
     let tracker = platform::macos::tracker();
@@ -199,8 +200,11 @@ pub fn run() {
             webview_recovery::start_watchdog(app.handle().clone());
 
             #[cfg(target_os = "macos")]
-            if let Some(window) = app.get_webview_window("main") {
-                platform::macos::accept_first_press_on_title_bar(&window);
+            {
+                std::thread::spawn(platform::macos::delete_logins_of_closed_clients);
+                if let Some(window) = app.get_webview_window("main") {
+                    platform::macos::accept_first_press_on_title_bar(&window);
+                }
             }
 
             chromium::ChromiumManager::remove_closed_sessions(app.handle());
