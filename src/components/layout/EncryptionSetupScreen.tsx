@@ -4,6 +4,7 @@ import { useTr } from "../../i18n/text";
 import { dragWindow } from "../../utils/dragWindow";
 import { IS_MAC } from "../../utils/platform";
 import { ModalWindowControls } from "./ModalWindowControls";
+import { OldDataOffer } from "./OldDataOffer";
 
 type EncryptionMethod = "default" | "password";
 
@@ -80,7 +81,7 @@ export function EncryptionSetupScreen() {
       <div className="fixed inset-x-0 top-0 h-10" onMouseDown={dragWindow} />
       <ModalWindowControls visible />
       <form
-        className="w-full max-w-[560px] animate-fade-in-up"
+        className="flex w-full max-w-[560px] flex-col animate-fade-in-up"
         onSubmit={(e) => {
           e.preventDefault();
           void handleApply();
@@ -181,6 +182,7 @@ export function EncryptionSetupScreen() {
             </button>
           </div>
         </div>
+        {isFirstRun ? <OldDataOffer className="mt-8" foundClassName="order-first mb-10" /> : null}
       </form>
     </div>
   );
